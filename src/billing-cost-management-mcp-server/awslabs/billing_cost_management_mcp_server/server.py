@@ -18,6 +18,7 @@ A Model Context Protocol (MCP) server that provides tools for Billing and Cost M
 by wrapping boto3 SDK functions for AWS Billing and Cost Management services.
 """
 
+import argparse
 import asyncio
 import os
 import sys
@@ -261,13 +262,52 @@ async def setup():
         logger.info(f'- {prompt}')
 
 
+def parse_arguments(argv=None):
+    """Parse command-line arguments controlling the server transport.
+
+    Args:
+        argv: Optional list of arguments to parse. Defaults to sys.argv[1:].
+
+    Returns:
+        argparse.Namespace with transport, host and port attributes.
+    """
+    parser = argparse.ArgumentParser(
+        description='AWS Billing and Cost Management MCP Server',
+    )
+    parser.add_argument(
+        '--transport',
+        choices=['stdio', 'http', 'streamable-http', 'sse'],
+        default=os.environ.get('FASTMCP_TRANSPORT', 'stdio'),
+        help='Transport protocol the server listens on (default: stdio).',
+    )
+    parser.add_argument(
+        '--host',
+        default=os.environ.get('FASTMCP_HOST', '127.0.0.1'),
+        help='Host to bind to for HTTP-based transports (default: 127.0.0.1).',
+    )
+    parser.add_argument(
+        '--port',
+        type=int,
+        default=int(os.environ.get('FASTMCP_PORT', '8000')),
+        help='Port to bind to for HTTP-based transports (default: 8000).',
+    )
+    return parser.parse_args(argv)
+
+
 def main():
     """Main entry point for the server."""
+    args = parse_arguments()
+
     # Run the setup function to initialize the server
     asyncio.run(setup())
 
-    # Start the MCP server
-    mcp.run()
+    # Start the MCP server. stdio preserves the original default behavior;
+    # host/port only apply to HTTP-based transports.
+    if args.transport == 'stdio':
+        mcp.run()
+    else:
+        logger.info(f'Starting MCP server on {args.transport}://{args.host}:{args.port}')
+        mcp.run(transport=args.transport, host=args.host, port=args.port)
 
 
 if __name__ == '__main__':

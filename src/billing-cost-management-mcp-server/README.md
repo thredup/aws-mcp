@@ -170,6 +170,30 @@ AWS_REGION=us-east-1
 
 NOTE: Your credentials will need to be kept refreshed from your host
 
+### Transport Configuration
+
+By default the server communicates over **stdio**, which is what most MCP clients (Kiro, Cursor, VS Code) expect. You can optionally run the server over an HTTP-based transport and configure the bind address using command-line arguments:
+
+| Argument | Default | Description |
+|----------|---------|-------------|
+| `--transport` | `stdio` | Transport protocol: `stdio`, `http`, `streamable-http`, or `sse`. |
+| `--host` | `127.0.0.1` | Host to bind to (only used for HTTP-based transports). |
+| `--port` | `8000` | Port to bind to (only used for HTTP-based transports). |
+
+Each argument can also be set via an environment variable: `FASTMCP_TRANSPORT`, `FASTMCP_HOST`, and `FASTMCP_PORT`. The command-line argument takes precedence when both are provided.
+
+Examples:
+
+```bash
+# Default behavior (stdio)
+uvx awslabs.billing-cost-management-mcp-server@latest
+
+# Run over streamable HTTP on all interfaces, port 8080
+uvx awslabs.billing-cost-management-mcp-server@latest --transport http --host 0.0.0.0 --port 8080
+```
+
+When using an HTTP-based transport, configure your MCP client to connect to the server's URL (e.g. `http://127.0.0.1:8000/mcp/`) instead of launching it as a subprocess.
+
 ### Storage Lens Configuration
 
 To use the Storage Lens functionality, you'll need to set the following environment variables:

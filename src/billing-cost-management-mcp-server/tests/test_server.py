@@ -126,10 +126,64 @@ async def test_register_prompts_error(mock_register_all_prompts):
 @patch('awslabs.billing_cost_management_mcp_server.server.asyncio.run')
 @patch('awslabs.billing_cost_management_mcp_server.server.mcp.run')
 def test_main_function(mock_mcp_run, mock_asyncio_run):
-    """Test main function execution."""
+    """Test main function defaults to stdio transport, preserving prior behavior."""
+    import argparse
+
     from awslabs.billing_cost_management_mcp_server.server import main
 
-    main()
+    with patch.object(argparse.ArgumentParser, 'parse_args') as mock_parse_args:
+        mock_parse_args.return_value = argparse.Namespace(
+            transport='stdio', host='127.0.0.1', port=8000
+        )
+
+        main()
 
     mock_asyncio_run.assert_called_once()
-    mock_mcp_run.assert_called_once()
+    # stdio transport must call mcp.run() with no transport kwargs
+    mock_mcp_run.assert_called_once_with()
+
+
+@patch('awslabs.billing_cost_management_mcp_server.server.asyncio.run')
+@patch('awslabs.billing_cost_management_mcp_server.server.mcp.run')
+def test_main_function_http_transport(mock_mcp_run, mock_asyncio_run):
+    """Test main function runs with an HTTP transport and host/port binding."""
+    import argparse
+
+    from awslabs.billing_cost_management_mcp_server.server import main
+
+    with patch.object(argparse.ArgumentParser, 'parse_args') as mock_parse_args:
+        mock_parse_args.return_value = argparse.Namespace(
+            transport='http', host='0.0.0.0', port=9999
+        )
+
+        main()
+
+    mock_asyncio_run.assert_called_once()
+    mock_mcp_run.assert_called_once_with(transport='http', host='0.0.0.0', port=9999)
+
+
+def test_parse_arguments_defaults(monkeypatch):
+    """Test that arguments default to stdio transport and standard host/port."""
+    from awslabs.billing_cost_management_mcp_server.server import parse_arguments
+
+    # Ensure env var overrides do not leak into the default assertions
+    monkeypatch.delenv('FASTMCP_TRANSPORT', raising=False)
+    monkeypatch.delenv('FASTMCP_HOST', raising=False)
+    monkeypatch.delenv('FASTMCP_PORT', raising=False)
+
+    args = parse_arguments([])
+
+    assert args.transport == 'stdio'
+    assert args.host == '127.0.0.1'
+    assert args.port == 8000
+
+
+def test_parse_arguments_http_overrides():
+    """Test that CLI arguments override the transport, host and port."""
+    from awslabs.billing_cost_management_mcp_server.server import parse_arguments
+
+    args = parse_arguments(['--transport', 'http', '--host', '0.0.0.0', '--port', '8080'])
+
+    assert args.transport == 'http'
+    assert args.host == '0.0.0.0'
+    assert args.port == 8080
